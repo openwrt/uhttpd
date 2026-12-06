@@ -124,10 +124,20 @@ static void uh_poll_connection(struct client *cl)
 
 void uh_request_done(struct client *cl)
 {
+	struct http_request *r = &cl->request;
+
 	uh_chunk_eof(cl);
 	uh_dispatch_done(cl);
 	blob_buf_init(&cl->hdr_response, 0);
 	memset(&cl->dispatch, 0, sizeof(cl->dispatch));
+
+	/* Close the connection even when keep alive is set, when it
+	 * contains a request body, as it was not read and we are
+	 * currently out of sync. Without handling this the body will be
+	 * interpreted as part of the next request.
+	 */
+	if (r->transfer_chunked || r->content_length > 0)
+		cl->request.connection_close = true;
 
 	if (!conf.http_keepalive || cl->request.connection_close)
 		return uh_connection_close(cl);
@@ -140,7 +150,6 @@ void uh_request_done(struct client *cl)
 void __printf(4, 5)
 uh_client_error(struct client *cl, int code, const char *summary, const char *fmt, ...)
 {
-	struct http_request *r = &cl->request;
 	va_list arg;
 
 	uh_http_header(cl, code, summary);
@@ -153,15 +162,6 @@ uh_client_error(struct client *cl, int code, const char *summary, const char *fm
 		uh_chunk_vprintf(cl, fmt, arg);
 		va_end(arg);
 	}
-
-	/* Close the connection even when keep alive is set, when it
-	 * contains a request body, as it was not read and we are
-	 * currently out of sync. Without handling this the body will be
-	 * interpreted as part of the next request. The alternative
-	 * would be to read and discard the request body here.
-	 */
-	if (r->transfer_chunked || r->content_length > 0)
-		cl->request.connection_close = true;
 
 	uh_request_done(cl);
 }
@@ -361,7 +361,7 @@ static void client_header_complete(struct client *cl)
 	uh_handle_request(cl);
 }
 
-static void client_parse_header(struct client *cl, char *data)
+static void client_parse_header(struct client *cl, char *data, size_t line_len)
 {
 	struct http_request *r = &cl->request;
 	char *err;
@@ -372,6 +372,18 @@ static void client_parse_header(struct client *cl, char *data)
 		uloop_timeout_cancel(&cl->timeout);
 		cl->state = CLIENT_STATE_DATA;
 		client_header_complete(cl);
+		return;
+	}
+
+	/* Cap header count and cumulative header bytes so a connection
+	 * cannot pin an unbounded amount of memory in cl->hdr; line_len
+	 * includes the CRLF stripped from the line by the caller.
+	 */
+	r->header_count++;
+	r->header_bytes += line_len;
+	if (r->header_count > UH_LIMIT_HEADER_COUNT ||
+	    r->header_bytes > UH_LIMIT_HEADER_BYTES) {
+		uh_header_error(cl, 431, "Request Header Fields Too Large");
 		return;
 	}
 
@@ -557,9 +569,9 @@ static bool client_header_cb(struct client *cl, char *buf, int len)
 	if (!newline)
 		return false;
 
-	*newline = 0;
-	client_parse_header(cl, buf);
 	line_len = newline + 2 - buf;
+	*newline = 0;
+	client_parse_header(cl, buf, line_len);
 	ustream_consume(cl->us, line_len);
 	if (cl->state == CLIENT_STATE_DATA)
 		return client_data_cb(cl, newline + 2, len - line_len);

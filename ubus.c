@@ -410,6 +410,7 @@ static void uh_ubus_handle_get_subscribe(struct client *cl, const char *path)
 	/* Ensure cleanup on client disconnect */
 	cl->dispatch.free = uh_ubus_subscription_free;
 
+	uh_client_unref(cl);
 	return;
 
 err_unregister:
@@ -570,6 +571,10 @@ static void uh_ubus_send_request(struct client *cl, const char *sid, struct blob
 	int ret, rem;
 
 	blob_buf_init(&req, 0);
+
+	if (args && blobmsg_type(args) != BLOBMSG_TYPE_TABLE)
+		return uh_ubus_json_rpc_error(cl, ERROR_PARAMS);
+
 	blobmsg_for_each_attr(cur, args, rem) {
 		if (!strcmp(blobmsg_name(cur), "ubus_rpc_session"))
 			return uh_ubus_json_rpc_error(cl, ERROR_PARAMS);
@@ -968,6 +973,7 @@ static void uh_ubus_handle_request(struct client *cl, char *url, struct path_inf
 		chr[0] = '\0';
 
 	du->legacy = false;
+	d->free = uh_ubus_request_free;
 
 	switch (cl->request.method)
 	{
@@ -978,7 +984,6 @@ static void uh_ubus_handle_request(struct client *cl, char *url, struct path_inf
 		d->data_send = uh_ubus_data_send;
 		d->data_done = uh_ubus_handle_post;
 		d->close_fds = uh_ubus_close_fds;
-		d->free = uh_ubus_request_free;
 		du->jstok = json_tokener_new();
 		return;
 
