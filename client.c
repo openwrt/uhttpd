@@ -798,6 +798,7 @@ void client_poll_post_data(struct client *cl)
 	buf = ustream_get_read_buf(cl->us, &len);
 	if (!r->content_length && !r->transfer_chunked &&
 		cl->state != CLIENT_STATE_DONE) {
+		uloop_timeout_cancel(&cl->timeout);
 		st = cl->state;
 
 		if (cl->dispatch.data_done)
@@ -805,6 +806,9 @@ void client_poll_post_data(struct client *cl)
 
 		if (cl->state == st)
 			cl->state = CLIENT_STATE_DONE;
+	} else if (cl->state == CLIENT_STATE_DATA) {
+		/* bound the time spent waiting for an incomplete request body */
+		uh_set_client_timeout(cl, conf.network_timeout);
 	}
 }
 
