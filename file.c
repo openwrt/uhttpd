@@ -804,7 +804,10 @@ static void uh_complete_request(struct client *cl)
 		dr->called = true;
 		cl->dispatch.data_blocked = false;
 		uh_invoke_script(cl, dr->d, dr->url, dr->path ? &dr->pi : NULL);
-		client_poll_post_data(cl);
+		if (cl->state == CLIENT_STATE_DONE && cl->dispatch.data_done)
+			cl->dispatch.data_done(cl);
+		else
+			client_poll_post_data(cl);
 		ustream_poll(cl->us);
 	}
 }
