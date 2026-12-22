@@ -335,6 +335,12 @@ static char * uh_file_unix2date(time_t ts, char *buf, int len)
 {
 	struct tm *t = gmtime(&ts);
 
+	if (!t) {
+		if (len > 0)
+			buf[0] = 0;
+		return buf;
+	}
+
 	strftime(buf, len, "%a, %d %b %Y %H:%M:%S GMT", t);
 
 	return buf;
