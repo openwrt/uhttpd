@@ -1150,6 +1150,19 @@ static int uh_ubus_data_send(struct client *cl, const char *data, int len)
 		goto error;
 
 	du->jsobj = json_tokener_parse_ex(du->jstok, data, len);
+	if (du->jsobj) {
+		size_t end = json_tokener_get_parse_end(du->jstok);
+
+		while (end < (size_t)len &&
+		       (data[end] == ' ' || data[end] == '\t' ||
+		        data[end] == '\r' || data[end] == '\n'))
+			end++;
+		if (end < (size_t)len) {
+			json_object_put(du->jsobj);
+			du->jsobj = NULL;
+			goto error;
+		}
+	}
 	return len;
 
 error:
