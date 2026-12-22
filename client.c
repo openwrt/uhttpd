@@ -993,7 +993,9 @@ void uh_client_notify_state(struct client *cl)
 		 * until script_timeout expires, so release them here. Only keep
 		 * the connection when the full body has actually been received.
 		 */
-		if (cl->state == CLIENT_STATE_DATA &&
+		if ((cl->state == CLIENT_STATE_DATA ||
+		     (cl->state == CLIENT_STATE_DONE &&
+		      (cl->dispatch.free || cl->dispatch.req_free))) &&
 		    uh_client_body_complete(cl))
 			return;
 
