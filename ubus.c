@@ -943,6 +943,13 @@ static void uh_ubus_complete_batch(struct client *cl)
 	ops->request_done(cl);
 }
 
+static void uh_ubus_handle_request_object_lookup_cb(struct ubus_context *ctx, struct ubus_object_data *obj, void* priv)
+{
+	struct dispatch_ubus *du = priv;
+
+	du->obj = obj->id;
+}
+
 static void uh_ubus_handle_request_object(struct client *cl, struct json_object *obj)
 {
 	struct dispatch_ubus *du = &cl->dispatch.ubus;
@@ -970,7 +977,7 @@ static void uh_ubus_handle_request_object(struct client *cl, struct json_object 
 			goto error;
 
 		du->func = data.function;
-		if (ubus_lookup_id(ctx, data.object, &du->obj)) {
+		if (ubus_lookup(ctx, data.object, uh_ubus_handle_request_object_lookup_cb, du)) {
 			err = ERROR_OBJECT;
 			goto error;
 		}
