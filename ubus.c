@@ -611,7 +611,7 @@ static void uh_ubus_request_free(struct client *cl)
 	if (du->jstok)
 		json_tokener_free(du->jstok);
 
-	if (du->req_pending)
+	if (du->status == DISPATCH_UBUS_SUBMITTED)
 		ubus_abort_request(ctx, &du->req);
 
 	free(du->url_path);
@@ -659,7 +659,7 @@ static void uh_ubus_send_request(struct client *cl, const char *sid, struct blob
 	du->timeout.cb = uh_ubus_timeout_cb;
 	uloop_timeout_set(&du->timeout, conf.script_timeout * 1000);
 
-	du->req_pending = true;
+	du->status = DISPATCH_UBUS_SUBMITTED;
 }
 
 static void uh_ubus_list_cb(struct ubus_context *ctx, struct ubus_object_data *obj, void *priv)

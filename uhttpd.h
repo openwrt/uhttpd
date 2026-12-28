@@ -241,6 +241,11 @@ struct dispatch_handler {
 };
 
 #ifdef HAVE_UBUS
+enum dispatch_ubus_status {
+	DISPATCH_UBUS_PREPARING, /* initial state */
+	DISPATCH_UBUS_SUBMITTED, /* ubus_complete_request_async called */
+};
+
 struct dispatch_ubus {
 	struct ubus_request req;
 
@@ -255,7 +260,7 @@ struct dispatch_ubus {
 	const char *func;
 
 	struct blob_buf buf;
-	bool req_pending;
+	enum dispatch_ubus_status status;
 	bool array;
 	int array_idx;
 	bool legacy; /* Got legacy request => use legacy reply */
