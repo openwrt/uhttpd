@@ -644,7 +644,9 @@ static void uh_ubus_send_request(struct client *cl, const char *sid, struct blob
 		blobmsg_add_blob(&req, cur);
 	}
 
-	blobmsg_add_string(&req, "ubus_rpc_session", sid);
+	if (sid) {
+		blobmsg_add_string(&req, "ubus_rpc_session", sid);
+	}
 
 	blob_buf_init(&du->buf, 0);
 	memset(&du->req, 0, sizeof(du->req));
@@ -945,16 +947,26 @@ static void uh_ubus_complete_batch(struct client *cl)
 
 static void uh_ubus_handle_request_object_lookup_cb(struct ubus_context *ctx, struct ubus_object_data *obj, void* priv)
 {
-	struct blob_attr *cur;
-	size_t rem;
+	struct blob_attr *cur_fun, *cur_arg;
+	size_t rem_fun, rem_arg;
 	struct dispatch_ubus *du = priv;
 
 	du->obj = obj->id;
 
 	if (obj->signature) {
-		blob_for_each_attr(cur, obj->signature, rem) {
-			if (strcmp(blobmsg_name(cur), du->func) == 0) {
+		blob_for_each_attr(cur_fun, obj->signature, rem_fun) {
+			if (strcmp(blobmsg_name(cur_fun), du->func) == 0 &&
+					blobmsg_type(cur_fun) == BLOBMSG_TYPE_TABLE) {
 				// function found
+				rem_arg = blobmsg_data_len(cur_fun);
+
+				__blob_for_each_attr(cur_arg, blobmsg_data(cur_fun), rem_arg) {
+					if (strcmp(blobmsg_name(cur_arg), "ubus_rpc_session") == 0) {
+						return;
+					}
+				};
+
+				du->status = DISPATCH_UBUS_NO_SESSION_ARG_FOUND;
 
 				return;
 			}
@@ -1005,6 +1017,10 @@ static void uh_ubus_handle_request_object(struct client *cl, struct json_object 
 		if (!conf.ubus_noauth && !uh_ubus_allowed(data.sid, data.object, data.function)) {
 			err = ERROR_ACCESS;
 			goto error;
+		}
+
+		if (du->status == DISPATCH_UBUS_NO_SESSION_ARG_FOUND) {
+			data.sid = NULL;
 		}
 
 		uh_ubus_send_request(cl, data.sid, data.data);

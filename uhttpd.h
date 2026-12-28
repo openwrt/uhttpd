@@ -244,6 +244,7 @@ struct dispatch_handler {
 enum dispatch_ubus_status {
 	DISPATCH_UBUS_PREPARING, /* initial state */
 	DISPATCH_UBUS_FUNCTION_NOT_FOUND, /* possible error state after lookup */
+	DISPATCH_UBUS_NO_SESSION_ARG_FOUND, /* hint for creating the request */
 	DISPATCH_UBUS_SUBMITTED, /* ubus_complete_request_async called */
 };
 
