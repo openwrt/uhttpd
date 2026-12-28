@@ -243,6 +243,7 @@ struct dispatch_handler {
 #ifdef HAVE_UBUS
 enum dispatch_ubus_status {
 	DISPATCH_UBUS_PREPARING, /* initial state */
+	DISPATCH_UBUS_FUNCTION_NOT_FOUND, /* possible error state after lookup */
 	DISPATCH_UBUS_SUBMITTED, /* ubus_complete_request_async called */
 };
 
